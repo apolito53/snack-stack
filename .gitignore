@@ -1,0 +1,5 @@
+node_modules/
+tools/out/
+*.tmp
+.DS_Store
+
