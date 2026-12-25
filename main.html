@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
-    <title>Snack Stack</title>
+    <title>Snack Stack · Classic</title>
     <style>
       @font-face {
         font-family: Show;
@@ -614,7 +614,8 @@
           width: 36px;
         }
       }
-    </style>
+    #menu[hidden] ~ .corner #nightlink{display:none} @media(max-aspect-ratio:1/1){#nightlink{position:fixed;left:2.5vw;top:2vh;font-size:13px!important}}
+</style>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg">
@@ -724,7 +725,7 @@
         <button class="touch" id="upbtn">Stack</button><button class="touch" id="hand">Grab</button>
       </div>
     </div>
-    <div class="corner">
+    <div class="corner"><a href="index.html" style="align-self:center;text-decoration:none;font:clamp(14px,1.5vw,24px) Show;color:#83efc4;background:#141327df;border-radius:12px;padding:.56em .74em" id="nightlink">← Night Raid</a>
       <button class="round" id="audio" aria-label="Mute sound">
         <svg><use href="#sound" /></svg></button
       ><button class="round" id="pauseBtn" aria-label="Pause game" hidden>

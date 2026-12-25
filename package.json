@@ -3,12 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "start": "node serve.mjs",
+    "test": "node --test raid.test.mjs"
   },
   "dependencies": {
-    "three": "0.180.0",
     "@fontsource/lilita-one": "5.2.7",
     "@fontsource/nunito": "5.2.7",
-    "esbuild": "0.25.12"
+    "cannon-es": "0.20.0",
+    "esbuild": "0.25.12",
+    "three": "0.180.0",
+    "ws": "https://registry.npmjs.org/ws/-/ws-8.23.0.tgz"
   }
 }

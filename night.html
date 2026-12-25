@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101520" />
+    <title>Snack Stack · Night Raid</title>
+    <link rel="stylesheet" href="night.css" />
+  </head>
+  <body>
+    <canvas id="hall"></canvas>
+    <div id="glass"></div>
+    <div id="red"></div>
+    <main id="home">
+      <section class="intro">
+        <div class="mast">
+          <span class="stars">✦</span><span class="tiny">✦</span>
+          <h1>SNACK<br /><b>STACK</b></h1>
+          <div class="tape">
+            <svg viewBox="0 0 26 26"><path d="M13 1A12 12 0 1 0 25 17 13 13 0 0 1 13 1" /></svg
+            >NIGHT RAID
+          </div>
+        </div>
+        <div class="actions">
+          <button id="solo">
+            <svg viewBox="0 0 24 24"><path d="M5 4q0-3 3-1l13 8q2 1 0 3L8 22q-3 1-3-2Z" /></svg>Raid
+            solo
+          </button>
+          <button id="online" class="teal">
+            <svg viewBox="0 0 28 24">
+              <circle cx="10" cy="6" r="5" />
+              <circle cx="21" cy="7" r="4" />
+              <path d="M0 20q1-8 10-8t10 8q0 2-2 2H2q-2 0-2-2M19 13q9-1 9 7l-1 1h-5q0-5-3-8" /></svg
+            >Play online
+          </button>
+          <div class="inline">
+            <button id="help" class="plain">How to play</button
+            ><a href="classic.html"
+              >Classic game
+              <svg
+                viewBox="0 0 18 18"
+                style="height: 0.74em; vertical-align: baseline"
+                aria-hidden="true"
+              >
+                <path d="M3 2h13v13h-3V7L3 17l-2-2L11 5H3z" /></svg
+            ></a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <div id="raid" hidden>
+      <div class="haul">
+        <div><span id="sum">$0</span><span id="quota"> / $120</span></div>
+        <div id="track"><i></i></div>
+        <div id="hearts">♥ ♥ ♥</div>
+      </div>
+      <div id="clock">3:30</div>
+      <div id="threat"></div>
+      <div id="message" aria-live="polite"></div>
+      <div id="target"></div>
+      <div id="label"></div>
+      <div id="pointer"></div>
+      <div id="labels"><span></span><span></span><span></span><span></span></div>
+      <div id="hint"></div>
+      <div id="touch">
+        <div id="joystick"><i></i></div>
+        <button id="use">Grab</button><button id="fling" hidden>Toss</button
+        ><button id="low">Duck</button> <button id="lamp">Light</button
+        ><button id="chat" hidden>Talk</button>
+      </div>
+      <div id="talking"></div>
+    </div>
+    <div id="buttons">
+      <button aria-label="Mute sound" id="sound">
+        <svg viewBox="0 0 28 28">
+          <path d="M3 10h5l7-6v20l-7-6H3z" />
+          <path
+            id="waves"
+            d="M18 9Q23 14 18 19M21 5Q30 14 21 23"
+            stroke="currentColor"
+            stroke-width="2.5"
+            fill="none"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+      <button aria-label="Pause" id="pause" hidden>
+        <svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z" /></svg>
+      </button>
+    </div>
+    <div id="overlay" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+        <h2 id="heading"></h2>
+        <div id="brief" hidden>
+          <p>
+            Get the food back to the green stash before time runs out. Move carefully: hard knocks
+            cost you money.
+          </p>
+          <div class="keys">
+            <b>Move / look</b><span>WASD / mouse</span><b>Grab or drop</b><span>Click or E</span
+            ><b>Throw / reach</b><span>Right click / scroll</span><b>Sprint / crouch</b
+            ><span>Shift / C</span><b>Light / talk</b><span>F / hold V</span>
+          </div>
+          <p class="phone">
+            Left stick to move, drag on the right to look. Tap Grab again to drop. Hold Talk for
+            voice when enabled.
+          </p>
+          <p>
+            Slip under tables to hide. Throw cans to distract the cook, or hit him to stun him. Two
+            raccoons can lift the turkey together.
+          </p>
+          <a href="classic.html"
+            >Classic game · Solo or shared keyboard
+            <svg
+              viewBox="0 0 18 18"
+              style="height: 0.74em; vertical-align: baseline"
+              aria-hidden="true"
+            >
+              <path d="M3 2h13v13h-3V7L3 17l-2-2L11 5H3z" /></svg
+          ></a>
+        </div>
+        <form id="join" hidden>
+          <label
+            >Raccoon name<input id="name" maxlength="16" autocomplete="off" placeholder="Bandit"
+          /></label>
+          <button id="create" type="button">Create room</button>
+          <div class="or">OR JOIN A FRIEND</div>
+          <div class="joinline">
+            <input
+              id="code"
+              maxlength="6"
+              aria-label="Room code"
+              autocapitalize="characters"
+              autocomplete="off"
+              placeholder="Code"
+            /><button class="teal" id="enter">Join</button>
+          </div>
+        </form>
+        <div id="room" hidden>
+          <div id="invite"></div>
+          <button id="copy" class="teal">Copy invite</button>
+          <div id="roster"></div>
+          <button id="mic" class="muted">Enable proximity chat</button>
+        </div>
+        <p id="details"></p>
+        <p id="warning" role="alert"></p>
+        <button id="primary"></button><button id="back" class="plain">Main menu</button>
+      </section>
+    </div>
+    <noscript>Turn on JavaScript to enter the mess hall.</noscript>
+    <script src="night.js"></script>
+  </body>
+</html>

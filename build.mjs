@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import { build } from 'esbuild';
 await build({
-  entryPoints: ['game.js'],
+  entryPoints: ['game.js', 'night.js'],
   bundle: true,
   minify: true,
   legalComments: 'inline',
-  outfile: 'dist/game.js',
+  outdir: 'dist',
   target: ['es2020'],
 });
 for (let [ff, f, w] of [
@@ -19,4 +19,7 @@ for (let [ff, f, w] of [
   fs.copyFileSync('node_modules/@fontsource/' + ff + '/LICENSE', 'dist/' + f + '-license.txt');
 }
 fs.copyFileSync('node_modules/three/LICENSE', 'dist/three-license.txt');
-fs.copyFileSync('main.html', 'dist/index.html');
+fs.copyFileSync('main.html', 'dist/classic.html');
+fs.copyFileSync('night.html', 'dist/index.html');
+fs.copyFileSync('night.css', 'dist/night.css');
+fs.copyFileSync('node_modules/cannon-es/LICENSE', 'dist/cannon-license.txt');

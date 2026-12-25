@@ -1,5 +1,24 @@
 // Procedural event bank: start offset, frequency endpoints, length, gain, waveform.
 export const cues = {
+  tin: [
+    [0, 1800, 870, 0.146, 0.052, 1],
+    [0.016, 736, 336, 0.255, 0.098],
+    [0.105, 1263, 445, 0.231, 0.057, 1],
+    [0.22, 1700, 1390, 0.118, 0.028],
+  ],
+  bump: [
+    [0, 163, 53, 0.119, 0.106],
+    [0.017, 476, 184, 0.108, 0.039, 1],
+  ],
+  foot: [
+    [0, 158, 94, 0.054, 0.025, 1],
+    [0.012, 198, 82, 0.064, 0.017],
+  ],
+  step: [
+    [0, 110, 44, 0.197, 0.137],
+    [0.008, 231, 95, 0.091, 0.069, 1],
+    [0.063, 75, 50, 0.17, 0.063],
+  ],
   select: [
     [0, 424, 669, 0.105, 0.1],
     [0.07, 697, 914, 0.095, 0.07],
@@ -53,6 +72,18 @@ export const cues = {
   ],
 };
 let ctx, master;
+export const roomSound = {
+  unlock: wake,
+  get ac() {
+    return ctx;
+  },
+  get output() {
+    return master;
+  },
+  get muted() {
+    return !on;
+  },
+};
 export let on = true;
 export function wake() {
   try {

@@ -1,773 +1,153 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
-    />
-    <title>Snack Stack</title>
-    <style>
-      @font-face {
-        font-family: Show;
-        src: url(show.woff2);
-      }
-      @font-face {
-        font-family: Body;
-        src: url(body.woff2);
-        font-weight: 900;
-      }
-      * {
-        box-sizing: border-box;
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-tap-highlight-color: transparent;
-      }
-      html,
-      body {
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        margin: 0;
-        overscroll-behavior: none;
-        background: #182341;
-        color: #fff6d5;
-        font-family: Body, sans-serif;
-        font-weight: 900;
-        touch-action: none;
-      }
-      body {
-        --u: min(1vw, 1.7vh);
-        --ink: #1b182d;
-        --yellow: #ffcb49;
-        --butter: #fff4cf;
-        --mint: #82ebc9;
-        --red: #ff6954;
-      }
-      canvas {
-        display: block;
-      }
-      #screen {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-      }
-      #tint {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background: radial-gradient(ellipse at 58% 45%, transparent 40%, #150d323c 100%);
-      }
-      #menu {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(90deg, #14142ac4 0%, #19163878 23%, transparent 51%);
-        display: flex;
-        align-items: center;
-      }
-      #mast {
-        margin-left: 6.75vw;
-        width: calc(33.8 * var(--u));
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: calc(1.24 * var(--u));
-        transform: translateY(-1.1vh);
-      }
-      #logo {
-        width: 116%;
-        aspect-ratio: 470/302;
-        overflow: visible;
-        transform: rotate(-5deg);
-        margin-bottom: calc(2.1 * var(--u));
-        filter: drop-shadow(0 5px 0 #120f2380);
-      }
-      svg text {
-        font-family: Show, sans-serif;
-        font-weight: 400;
-        fill: var(--butter);
-        stroke-linejoin: round;
-        paint-order: stroke;
-        stroke: var(--ink);
-      }
-      #logo use {
-        overflow: visible;
-      }
-      button {
-        border: 0;
-        cursor: pointer;
-        font-family: Show, sans-serif;
-        color: var(--ink);
-        font-weight: 400;
-        letter-spacing: 0.01em;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.5em;
-        transition:
-          transform 0.13s,
-          filter 0.13s,
-          box-shadow 0.13s;
-        padding: 0;
-        appearance: none;
-      }
-      button:hover {
-        filter: brightness(1.08);
-        transform: translateY(-3px) rotate(-1deg);
-      }
-      button:active {
-        transform: translateY(3px);
-      }
-      button:focus-visible {
-        outline: 3px solid #fff;
-        outline-offset: 6px;
-      }
-      button svg,
-      .icon {
-        width: 1.18em;
-        height: 1.18em;
-        fill: currentColor;
-        flex-shrink: 0;
-      }
-      .lg {
-        background: var(--yellow);
-        border: calc(0.32 * var(--u)) solid var(--ink);
-        width: 83%;
-        font-size: calc(2.35 * var(--u));
-        min-height: calc(5.4 * var(--u));
-        border-radius: calc(1.45 * var(--u));
-        box-shadow:
-          inset 0 0.14em #fff8,
-          inset 0 -0.17em #c65c2455,
-          0 0.19em var(--ink);
-        padding: 0 0.8em 0.08em;
-      }
-      .lg.alt {
-        background: #fff4dc;
-        font-size: calc(2 * var(--u));
-        min-height: calc(4.8 * var(--u));
-        box-shadow:
-          inset 0 -0.17em #bc77503d,
-          0 0.2em var(--ink);
-      }
-      .link {
-        color: #fff2d1;
-        font-family: Body, sans-serif;
-        font-weight: 900;
-        font-size: clamp(15px, 1.34vw, 25px);
-        text-shadow: 1px 2px #19142d;
-        background: none;
-        margin-top: calc(0.55 * var(--u));
-        padding: 0.4em 1em;
-      }
-      .link:after {
-        content: '';
-        position: absolute;
-      }
-      .corner {
-        position: absolute;
-        right: clamp(15px, 2.2vw, 45px);
-        top: max(env(safe-area-inset-top), clamp(15px, 2.2vw, 45px));
-        display: flex;
-        gap: 12px;
-        z-index: 6;
-      }
-      .round {
-        background: #191b32dd;
-        color: var(--butter);
-        border: 2px solid #fff0d452;
-        width: clamp(44px, 3.9vw, 65px);
-        aspect-ratio: 1;
-        border-radius: 50%;
-        font-size: clamp(19px, 1.75vw, 29px);
-        box-shadow: 0 3px 0 #11112666;
-        backdrop-filter: blur(6px);
-      }
-      [hidden] {
-        display: none !important;
-      }
-      #hud {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        font-size: clamp(15px, 1.45vw, 24px);
-        text-shadow: 0 2px 2px #171124a6;
-      }
-      .haulpod {
-        position: absolute;
-        top: clamp(15px, 2.2vw, 45px);
-        left: clamp(15px, 2.2vw, 45px);
-        background: #191b32eb;
-        border: 2px solid #fff0d444;
-        border-radius: 1em;
-        display: flex;
-        gap: 0.66em;
-        align-items: center;
-        padding: 0.46em 0.87em 0.52em 0.7em;
-        box-shadow: 0 0.25em 0 #17152666;
-      }
-      .haulpod svg {
-        width: 1.85em;
-        height: 1.85em;
-      }
-      .haulpod b {
-        font: 1.42em Show;
-        letter-spacing: 0.03em;
-        color: var(--yellow);
-      }
-      #goal {
-        font: 1.1em Show;
-        line-height: 1.1;
-      }
-      #clock {
-        font: 1.15em Show;
-        letter-spacing: 0.035em;
-        color: #f7efdd;
-        margin-left: 0.2em;
-        padding-left: 0.68em;
-        border-left: 2px solid #ffffff33;
-      }
-      #markers {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        overflow: hidden;
-      }
-      .label {
-        position: absolute;
-        transform: translate(-50%, -100%);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        font: clamp(14px, 1.5vw, 26px) Show;
-        white-space: nowrap;
-        color: var(--ink);
-        background: var(--butter);
-        border: 0.13em solid var(--ink);
-        border-radius: 0.66em;
-        padding: 0.18em 0.55em 0.24em;
-        box-shadow: 0 0.12em 0 var(--ink);
-        text-shadow: none;
-      }
-      .label:after {
-        content: '';
-        width: 0.48em;
-        height: 0.48em;
-        transform: rotate(45deg);
-        position: absolute;
-        bottom: -0.34em;
-        left: calc(50% - 0.24em);
-        background: inherit;
-        border-right: 0.13em solid var(--ink);
-        border-bottom: 0.13em solid var(--ink);
-      }
-      .label.red {
-        background: #ff754d;
-        font-size: clamp(17px, 2vw, 32px);
-      }
-      .label.gold {
-        background: var(--yellow);
-      }
-      .label.green {
-        background: var(--mint);
-      }
-      .label.tag {
-        font-size: clamp(12px, 1.02vw, 19px);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-      }
-      .drop {
-        background: #ffe263;
-        width: 1.1em;
-        height: 1.1em;
-        clip-path: polygon(0 20%, 50% 45%, 100% 20%, 100% 56%, 50% 88%, 0 56%);
-        position: absolute;
-        transform: translate(-50%, -100%);
-        filter: drop-shadow(2px 2px #171429);
-      }
-      #legend {
-        position: absolute;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        align-items: center;
-        bottom: 3.5%;
-        left: 50%;
-        transform: translateX(-50%);
-        width: max-content;
-        max-width: 95%;
-        gap: 0.6em 1.25em;
-        font-size: clamp(14px, 1.25vw, 22px);
-        background: #14172ee0;
-        border-radius: 0.88em;
-        padding: 0.7em 1.25em;
-      }
-      .keys {
-        display: flex;
-        align-items: center;
-        gap: 0.4em;
-      }
-      kbd {
-        background: #fff4dc;
-        color: #231d37;
-        border-radius: 0.28em;
-        box-shadow: 0 0.14em #c49c84;
-        padding: 0.1em 0.42em 0.14em;
-        font: 1em Show;
-        white-space: nowrap;
-        text-shadow: none;
-      }
-      #balance,
-      #toast {
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        top: 4%;
-        background: #1a1832e8;
-        border-radius: 0.7em;
-        padding: 0.36em 0.95em;
-        font: 1.25em Show;
-        text-align: center;
-        line-height: 1.15;
-        box-shadow: 0 4px 0 #15122c55;
-      }
-      #balance {
-        top: auto;
-        bottom: 15%;
-        font-size: 1em;
-      }
-      #meter {
-        margin: 0.23em auto 0.1em;
-        width: min(26vw, 280px);
-        height: 0.47em;
-        background: #595264;
-        border-radius: 15px;
-        overflow: hidden;
-      }
-      #fill {
-        height: 100%;
-        background: var(--mint);
-        border-radius: 15px;
-      }
-      #toast {
-        top: 12%;
-        color: var(--yellow);
-        max-width: 90%;
-      }
-      #modal {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        background: #110f29a3;
-        backdrop-filter: blur(7px);
-        z-index: 8;
-      }
-      .panel {
-        position: relative;
-        background: #27304a;
-        border: 4px solid #151429;
-        box-shadow:
-          0 8px #151429,
-          inset 0 3px #ffffff21;
-        width: min(540px, 92vw);
-        max-height: 92vh;
-        overflow: auto;
-        border-radius: 32px;
-        padding: clamp(20px, 4.6vh, 46px) clamp(20px, 3vw, 39px);
-        text-shadow: none;
-        text-align: center;
-      }
-      .panel h2 {
-        font: clamp(32px, 5.8vh, 62px) / 1 Show;
-        margin: 0 0 0.32em;
-        color: #ffd25b;
-        letter-spacing: 0.01em;
-      }
-      .panel p {
-        font: 900 clamp(15px, 2.15vh, 21px) / 1.36 Body;
-        margin: 0.65em 0 1.15em;
-      }
-      .panel .lg {
-        width: 100%;
-        font-size: clamp(21px, 3vh, 29px);
-        min-height: 50px;
-        box-shadow:
-          inset 0 3px #fff6,
-          inset 0 -5px #c65c2455,
-          0 5px var(--ink);
-        border-radius: 16px;
-        border: 3px solid var(--ink);
-        margin-top: 16px;
-      }
-      .row {
-        display: grid;
-        grid-template-columns: 1.1fr 1fr 1fr;
-        gap: 8px;
-        align-items: center;
-        font-size: clamp(14px, 2.1vh, 21px);
-        margin: 0.56em 0;
-      }
-      .row span:first-child {
-        text-align: left;
-      }
-      .row strong {
-        color: var(--mint);
-      }
-      .row strong:last-child {
-        color: #ff9875;
-      }
-      #controls {
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-      }
-      #stick,
-      .touch {
-        position: absolute;
-        pointer-events: auto;
-        touch-action: none;
-        border: 2px solid #fffada99;
-        background: #15142a88;
-        color: #fff4dc;
-        border-radius: 50%;
-        width: clamp(92px, 16vmin, 148px);
-        aspect-ratio: 1;
-        left: 5%;
-        bottom: 6%;
-      }
-      #knob {
-        position: absolute;
-        background: #fff8dbb0;
-        border-radius: 50%;
-        inset: 24%;
-      }
-      .touch {
-        font-size: clamp(15px, 3vmin, 26px);
-        left: auto;
-        right: 4%;
-        background: #ffce56ed;
-        width: clamp(70px, 13vmin, 120px);
-        color: var(--ink);
-        border: 3px solid var(--ink);
-        box-shadow:
-          inset 0 -5px #ab591d44,
-          0 3px var(--ink);
-      }
-      #upbtn {
-        right: calc(6% + clamp(70px, 13vmin, 120px));
-        background: #83eacb;
-        bottom: 12%;
-      }
-      @media (max-aspect-ratio: 1/1) {
-        body {
-          --u: 1.5vw;
-        }
-        #menu {
-          background: linear-gradient(0deg, #121229c0, transparent 45%);
-          align-items: flex-end;
-          justify-content: center;
-        }
-        #mast {
-          margin: 0 0 4vh;
-          position: static;
-          transform: none;
-          width: 80vw;
-          gap: 1.4vh;
-        }
-        #logo {
-          position: absolute;
-          top: 4%;
-          left: 50%;
-          transform: translateX(-50%) rotate(-6deg);
-          width: min(60vw, 38vh);
-          height: auto;
-          margin: 0;
-        }
-        .lg,
-        .lg.alt {
-          width: min(69vw, 360px);
-          min-height: clamp(46px, 6.55vh, 71px);
-          font-size: clamp(22px, 3.45vh, 31px);
-          border-radius: 17px;
-          border: 3px solid var(--ink);
-        }
-        .link {
-          margin: 0;
-          font-size: 18px;
-          padding: 0.25em;
-        }
-        .haulpod {
-          font-size: 14px;
-          gap: 0.5em;
-          padding: 0.5em 0.6em;
-        }
-        #goal {
-          display: none;
-        }
-        #legend {
-          bottom: 2%;
-          gap: 0.5em;
-          padding: 0.6em;
-        }
-        #toast {
-          top: 12%;
-          font-size: 18px;
-        }
-        #balance {
-          bottom: 24%;
-        }
-        .corner {
-          gap: 6px;
-        }
-        .round {
-          width: 40px;
-        }
-        #meter {
-          width: 46vw;
-        }
-      }
-      @media (max-height: 520px) {
-        .panel {
-          padding: 16px 24px;
-        }
-        .panel p {
-          margin: 0.5em 0;
-        }
-        .panel h2 {
-          font-size: 29px;
-        }
-        .panel .lg {
-          min-height: 39px;
-          margin-top: 10px;
-        }
-        .row {
-          margin: 0.33em 0;
-        }
-        .link {
-          font-size: 14px;
-        }
-        #toast {
-          top: 20%;
-        }
-      }
-      @media (min-aspect-ratio: 1/1) and (min-width: 910px) {
-        #toast {
-          top: 5%;
-        }
-        #balance {
-          left: auto;
-          right: 2.3%;
-          bottom: 3.7%;
-          transform: none;
-        }
-        #meter {
-          width: min(17vw, 236px);
-        }
-      }
-      @media (pointer: coarse) and (max-aspect-ratio: 1/1) {
-        #toast {
-          width: max-content;
-          max-width: 84%;
-        }
-        .panel h2 {
-          font-size: 31px;
-        }
-        .panel p {
-          font-size: 16px;
-        }
-        .panel {
-          padding: 20px;
-          touch-action: pan-y;
-        }
-        .row {
-          font-size: 15px;
-        }
-      }
-      @media (pointer: coarse) and (min-aspect-ratio: 1/1) {
-        #toast {
-          font-size: 16px;
-          width: max-content;
-          max-width: 47%;
-        }
-        #balance {
-          bottom: 6%;
-          right: auto;
-          left: 50%;
-          transform: translateX(-50%);
-        }
-        .panel {
-          touch-action: pan-y;
-        }
-        .haulpod {
-          font-size: 13px;
-        }
-        .corner {
-          gap: 6px;
-        }
-        #goal {
-          display: none;
-        }
-        .round {
-          width: 36px;
-        }
-      }
-    </style>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101520" />
+    <title>Snack Stack · Night Raid</title>
+    <link rel="stylesheet" href="night.css" />
   </head>
   <body>
-    <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <symbol id="play" viewBox="0 0 32 32">
-          <path d="M7 5q0-4 4-2l17 10q4 3 0 6L11 29q-4 2-4-2Z" />
-        </symbol>
-        <symbol id="co" viewBox="0 0 36 32">
-          <circle cx="12" cy="9" r="6" />
-          <circle cx="26" cy="10" r="5" />
-          <path d="M1 26q0-9 11-9t11 9v1q0 2-2 2H3q-2 0-2-2Zm23-8q11-2 11 8 0 2-2 2h-7q1-5-2-10Z" />
-        </symbol>
-        <symbol id="ask" viewBox="0 0 32 32">
-          <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="3" fill="none" />
-          <path
-            d="M11 12q1-6 8-4 6 3 0 8l-3 2v1.5M16 24h.01"
-            stroke="currentColor"
-            fill="none"
-            stroke-linecap="round"
-            stroke-width="3.5"
-          />
-        </symbol>
-        <symbol id="sound" viewBox="0 0 32 32">
-          <path d="M3 11h6l8-7v24l-8-7H3Z" />
-          <path
-            d="M21 11q5 5 0 10m4-15q10 10 0 20"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-          />
-        </symbol>
-        <symbol id="mute" viewBox="0 0 32 32">
-          <path d="M3 11h6l8-7v24l-8-7H3Z" />
-          <path
-            d="m22 12 8 8m-8 0 8-8"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="3"
-            stroke-linecap="round"
-          />
-        </symbol>
-        <symbol id="pause" viewBox="0 0 32 32">
-          <rect x="7" y="6" width="7" height="20" rx="2" />
-          <rect x="18" y="6" width="7" height="20" rx="2" />
-        </symbol>
-        <symbol id="bag" viewBox="0 0 40 40">
-          <path
-            d="m8 14 5-5h14l5 5M6 15h28l-3 19H9z"
-            stroke="#ffcd5d"
-            stroke-width="3.6"
-            fill="#bc6535"
-            stroke-linejoin="round"
-          />
-          <path
-            d="M3 15h34M16 20l1 9m7-9-1 9M12 12 18 5m9 7-6-7"
-            stroke="#ffe399"
-            stroke-width="3.6"
-            stroke-linecap="round"
-          />
-        </symbol>
-      </defs>
-    </svg>
-    <canvas id="screen"></canvas>
-    <div id="tint"></div>
-    <div id="menu">
-      <section id="mast">
-        <svg id="logo" viewBox="0 0 470 302" aria-label="Snack Stack" role="img">
-          <g stroke="#21172b" stroke-linejoin="round">
-            <path d="m16 57-20-32 38 18m8-10 5-31 14 31" stroke-width="6" fill="#ffe88d" />
-            <path
-              d="m425 26 10-23 7 21 21 5-19 9-8 21-9-21-19-9Z"
-              fill="#ffcb42"
-              stroke-width="6"
-            />
-            <path
-              d="m15 223-23 11 19 7 6 22 10-22 22-7-21-8-8-21Z"
-              fill="#fff0b6"
-              stroke-width="6"
-            />
-          </g>
-          <g id="letters"></g>
-        </svg>
-        <button class="lg" id="solo">
-          <svg><use href="#play" /></svg>Play solo</button
-        ><button class="lg alt" id="duo">
-          <svg><use href="#co" /></svg>Local co-op</button
-        ><button class="link" id="help">
-          <svg><use href="#ask" /></svg>How to play
-        </button>
+    <canvas id="hall"></canvas>
+    <div id="glass"></div>
+    <div id="red"></div>
+    <main id="home">
+      <section class="intro">
+        <div class="mast">
+          <span class="stars">✦</span><span class="tiny">✦</span>
+          <h1>SNACK<br /><b>STACK</b></h1>
+          <div class="tape">
+            <svg viewBox="0 0 26 26"><path d="M13 1A12 12 0 1 0 25 17 13 13 0 0 1 13 1" /></svg
+            >NIGHT RAID
+          </div>
+        </div>
+        <div class="actions">
+          <button id="solo">
+            <svg viewBox="0 0 24 24"><path d="M5 4q0-3 3-1l13 8q2 1 0 3L8 22q-3 1-3-2Z" /></svg>Raid
+            solo
+          </button>
+          <button id="online" class="teal">
+            <svg viewBox="0 0 28 24">
+              <circle cx="10" cy="6" r="5" />
+              <circle cx="21" cy="7" r="4" />
+              <path d="M0 20q1-8 10-8t10 8q0 2-2 2H2q-2 0-2-2M19 13q9-1 9 7l-1 1h-5q0-5-3-8" /></svg
+            >Play online
+          </button>
+          <div class="inline">
+            <button id="help" class="plain">How to play</button
+            ><a href="classic.html"
+              >Classic game
+              <svg
+                viewBox="0 0 18 18"
+                style="height: 0.74em; vertical-align: baseline"
+                aria-hidden="true"
+              >
+                <path d="M3 2h13v13h-3V7L3 17l-2-2L11 5H3z" /></svg
+            ></a>
+          </div>
+        </div>
       </section>
+    </main>
+    <div id="raid" hidden>
+      <div class="haul">
+        <div><span id="sum">$0</span><span id="quota"> / $120</span></div>
+        <div id="track"><i></i></div>
+        <div id="hearts">♥ ♥ ♥</div>
+      </div>
+      <div id="clock">3:30</div>
+      <div id="threat"></div>
+      <div id="message" aria-live="polite"></div>
+      <div id="target"></div>
+      <div id="label"></div>
+      <div id="pointer"></div>
+      <div id="labels"><span></span><span></span><span></span><span></span></div>
+      <div id="hint"></div>
+      <div id="touch">
+        <div id="joystick"><i></i></div>
+        <button id="use">Grab</button><button id="fling" hidden>Toss</button
+        ><button id="low">Duck</button> <button id="lamp">Light</button
+        ><button id="chat" hidden>Talk</button>
+      </div>
+      <div id="talking"></div>
     </div>
-    <div id="hud" hidden>
-      <div class="haulpod">
-        <svg><use href="#bag" /></svg><span id="goal">Snacks</span><b id="score">0 / 5</b
-        ><span id="clock">0:00</span>
-      </div>
-      <div id="markers"></div>
-      <div id="toast" hidden></div>
-      <div id="legend"></div>
-      <div id="balance" hidden>
-        Easy does it…
-        <div id="meter"><div id="fill"></div></div>
-      </div>
-      <div id="controls" hidden>
-        <div id="stick"><div id="knob"></div></div>
-        <button class="touch" id="upbtn">Stack</button><button class="touch" id="hand">Grab</button>
-      </div>
-    </div>
-    <div class="corner">
-      <button class="round" id="audio" aria-label="Mute sound">
-        <svg><use href="#sound" /></svg></button
-      ><button class="round" id="pauseBtn" aria-label="Pause game" hidden>
-        <svg><use href="#pause" /></svg>
+    <div id="buttons">
+      <button aria-label="Mute sound" id="sound">
+        <svg viewBox="0 0 28 28">
+          <path d="M3 10h5l7-6v20l-7-6H3z" />
+          <path
+            id="waves"
+            d="M18 9Q23 14 18 19M21 5Q30 14 21 23"
+            stroke="currentColor"
+            stroke-width="2.5"
+            fill="none"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+      <button aria-label="Pause" id="pause" hidden>
+        <svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z" /></svg>
       </button>
     </div>
-    <div id="modal" hidden>
-      <section class="panel" role="dialog" aria-modal="true">
+    <div id="overlay" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
         <h2 id="heading"></h2>
-        <div id="info"></div>
-        <button class="lg" id="accept">Resume</button
-        ><button class="lg alt" id="second">Main menu</button>
+        <div id="brief" hidden>
+          <p>
+            Get the food back to the green stash before time runs out. Move carefully: hard knocks
+            cost you money.
+          </p>
+          <div class="keys">
+            <b>Move / look</b><span>WASD / mouse</span><b>Grab or drop</b><span>Click or E</span
+            ><b>Throw / reach</b><span>Right click / scroll</span><b>Sprint / crouch</b
+            ><span>Shift / C</span><b>Light / talk</b><span>F / hold V</span>
+          </div>
+          <p class="phone">
+            Left stick to move, drag on the right to look. Tap Grab again to drop. Hold Talk for
+            voice when enabled.
+          </p>
+          <p>
+            Slip under tables to hide. Throw cans to distract the cook, or hit him to stun him. Two
+            raccoons can lift the turkey together.
+          </p>
+          <a href="classic.html"
+            >Classic game · Solo or shared keyboard
+            <svg
+              viewBox="0 0 18 18"
+              style="height: 0.74em; vertical-align: baseline"
+              aria-hidden="true"
+            >
+              <path d="M3 2h13v13h-3V7L3 17l-2-2L11 5H3z" /></svg
+          ></a>
+        </div>
+        <form id="join" hidden>
+          <label
+            >Raccoon name<input id="name" maxlength="16" autocomplete="off" placeholder="Bandit"
+          /></label>
+          <button id="create" type="button">Create room</button>
+          <div class="or">OR JOIN A FRIEND</div>
+          <div class="joinline">
+            <input
+              id="code"
+              maxlength="6"
+              aria-label="Room code"
+              autocapitalize="characters"
+              autocomplete="off"
+              placeholder="Code"
+            /><button class="teal" id="enter">Join</button>
+          </div>
+        </form>
+        <div id="room" hidden>
+          <div id="invite"></div>
+          <button id="copy" class="teal">Copy invite</button>
+          <div id="roster"></div>
+          <button id="mic" class="muted">Enable proximity chat</button>
+        </div>
+        <p id="details"></p>
+        <p id="warning" role="alert"></p>
+        <button id="primary"></button><button id="back" class="plain">Main menu</button>
       </section>
     </div>
-    <script>
-      for (let i = 0; i < 2; i++) {
-        const word = ['SNACK', 'STACK'][i],
-          pos = i ? [55, 142, 227, 313, 400] : [52, 142, 233, 322, 410],
-          tilt = i ? [3, -3, 2, 5, 8] : [-8, -4, -1, 5, 10];
-        for (let k = 0; k < 4; k++)
-          for (let j = 0; j < 5; j++) {
-            let y = (i ? 261 : 146) + [10, 1, 0, 4, 14][j] + [11, 0, 7, 0][k];
-            document.getElementById('letters').innerHTML +=
-              '<text x="0" y="0" text-anchor="middle" transform="translate(' +
-              pos[j] +
-              ' ' +
-              y +
-              ') rotate(' +
-              tilt[j] +
-              ')" font-size="' +
-              (i ? 156 : 152) +
-              '" textLength="' +
-              [85, 89, 96, 88, 90][j] +
-              '" lengthAdjust="spacingAndGlyphs" style="stroke-width:' +
-              [24, 20, 0, 0][k] +
-              ';fill:' +
-              ['#21172b', '#21172b', i ? '#d76927' : '#cf8860', i ? '#ffbc35' : '#fff3d1'][k] +
-              '">' +
-              word[j] +
-              '</text>';
-          }
-      }
-    </script>
-    <script src="game.js"></script>
+    <noscript>Turn on JavaScript to enter the mess hall.</noscript>
+    <script src="night.js"></script>
   </body>
 </html>
