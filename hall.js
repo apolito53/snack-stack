@@ -1,3 +1,5 @@
+import { diner, wharf } from './venues.js';
+
 // Common dimensions for the renderer, line-of-sight tests, and rigid bodies.
 // All lengths in metres, +Y up. Each solid is [x, y, z, width, height, depth].
 export const X = 9,
@@ -33,25 +35,30 @@ for (let side of [-1, 1])
     [side * (X + 0.15), 3.1, 0, 0.3, 6.2, 2 * Z],
     [0, 3.1, side * (Z + 0.15), 2 * X, 6.2, 0.3],
   );
-export const boxes = [],
-  blocks = [],
-  cover = [];
-for (const [type, x, z, w, h, d] of furniture) {
-  if (type === 'table') {
-    boxes.push([x, h - 0.09, z, w, 0.18, d]);
-    for (const a of [-1, 1])
-      for (const b of [-1, 1]) {
-        const leg = [x + a * (w / 2 - 0.24), 0.62, z + b * (d / 2 - 0.23), 0.23, 1.24, 0.23];
-        boxes.push(leg);
-        blocks.push(leg);
-      }
-    cover.push([x, h / 2, z, w, h, d]);
-  } else {
-    const block = [x, h / 2, z, w, h, d];
-    boxes.push(block);
-    blocks.push(block);
+function solidsFor(furniture) {
+  const boxes = [],
+    blocks = [],
+    cover = [];
+  for (const [type, x, z, w, h, d] of furniture) {
+    if (type === 'table') {
+      boxes.push([x, h - 0.09, z, w, 0.18, d]);
+      for (const a of [-1, 1])
+        for (const b of [-1, 1]) {
+          const leg = [x + a * (w / 2 - 0.24), 0.62, z + b * (d / 2 - 0.23), 0.23, 1.24, 0.23];
+          boxes.push(leg);
+          blocks.push(leg);
+        }
+      cover.push([x, h / 2, z, w, h, d]);
+    } else {
+      const block = [x, h / 2, z, w, h, d];
+      boxes.push(block);
+      blocks.push(block);
+    }
   }
+  return { boxes, blocks, cover };
 }
+export const { boxes, blocks, cover } = solidsFor(furniture);
+
 export const foods = {
   donut: ['Glazed evidence', 25, 0.44, 0.73, 0.29, 0.73],
   dog: ['Footlong', 35, 0.66, 1.1, 0.35, 0.46],
@@ -98,6 +105,47 @@ export const cargo = [
   const [name, value, mass, w, h, d] = foods[kind];
   return { kind, id, name, value, mass, x, y: floor + h / 2 + 0.004, z, w, h, d };
 });
+function prepare(number, data) {
+  const { positions, waypoints, ...place } = data;
+  return {
+    ...place,
+    number,
+    waypoints: waypoints.map(([x, z]) => ({ x, z })),
+    ...(number === 1
+      ? { cargo, boxes, blocks, cover }
+      : {
+          ...solidsFor(place.furniture),
+          cargo: cargo.map((food, idx) => {
+            const [x, base, z] = positions[idx];
+            return { ...food, x, y: base + food.h / 2 + 0.004, z };
+          }),
+        }),
+  };
+}
+const maps = [
+  prepare(1, {
+    name: 'Pine Lake',
+    furniture,
+    chefStart: { x: 1.26, z: -4.87, yaw: 1.53 },
+    waypoints: [
+      [6.17, -4.82],
+      [6.92, 1.65],
+      [6.69, 5.68],
+      [1.26, 5.76],
+      [0.04, 1.4],
+      [-6.71, 0.2],
+      [-6.55, -4.44],
+      [0.09, -5.23],
+      [0.22, 1.29],
+      [6.86, 0.31],
+    ],
+  }),
+  prepare(2, diner()),
+  prepare(3, wharf()),
+];
+export function level(number = 1) {
+  return maps[number - 1] ?? maps[0];
+}
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
   range = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const dir = (yaw, pitch) => ({
@@ -108,8 +156,8 @@ export const dir = (yaw, pitch) => ({
 export function inside(x, z, [bx, , bz, w, , d], r = 0) {
   return Math.abs(x - bx) < w * 0.5 + r && Math.abs(z - bz) < d * 0.5 + r;
 }
-export function covered(p) {
-  return cover.some((b) => inside(p.x, p.z, b, -0.01));
+export function covered(p, map = level()) {
+  return map.cover.some((b) => inside(p.x, p.z, b, -0.01));
 }
 export function sight(from, to, solids = boxes) {
   for (const b of solids) {
@@ -151,21 +199,21 @@ export const neutral = () => ({
   pitch: 0,
   light: true,
 });
-export function walk(p, i, dt) {
+export function walk(p, i, dt, map = level()) {
   p.yaw = i.yaw;
   p.pitch = i.pitch;
   p.light = i.light;
   const c = Math.cos(p.yaw),
     s = Math.sin(p.yaw);
-  const slow = i.crouch || covered(p),
-    v = slow ? 1.95 : i.run ? 5.15 : 3.18;
+  const slow = i.crouch || covered(p, map),
+    v = (slow ? 1.95 : i.run ? 5.15 : 3.18) * (p.boost || 1);
   const f = (v / Math.max(1, Math.hypot(i.x, i.z))) * (p.load ? 1 / (1 + 0.107 * p.load) : 1);
   const dx = (c * i.x - s * i.z) * f,
     dz = (-s * i.x - c * i.z) * f;
   p.x = clamp(p.x + dx * dt, -X + 0.38, X - 0.38);
   p.z = clamp(p.z + dz * dt, -Z + 0.38, Z - 0.38);
   const r = 0.327;
-  for (const [x, , z, w, , d] of blocks) {
+  for (const [x, , z, w, , d] of map.blocks) {
     const ox = p.x - x,
       oz = p.z - z,
       a = w * 0.5 + r - Math.abs(ox),
@@ -175,17 +223,17 @@ export function walk(p, i, dt) {
       else p.z += Math.sign(oz || 1) * b;
     }
   }
-  p.duck = i.crouch || covered(p);
+  p.duck = i.crouch || covered(p, map);
   p.speed = Math.hypot(dx, dz);
   p.y += ((p.duck ? 0.57 : 1.075) - p.y) * (1 - Math.exp(-dt * 19));
 }
-export function select(p, items) {
+export function select(p, items, map = level()) {
   const v = dir(p.yaw, p.pitch);
   let best = -1,
     metric = Infinity;
   for (let f of items) {
     if (!f || f.sold) continue;
-    const t = cargo[f.id],
+    const t = map.cargo[f.id],
       x = f.x - p.x,
       y = f.y - p.y,
       z = f.z - p.z,
@@ -193,7 +241,7 @@ export function select(p, items) {
     const dist = Math.hypot(x, y, z),
       off = Math.sqrt(Math.max(0, dist * dist - d * d));
     const radius = Math.max(t.h, t.w, t.d) * 0.39 + 0.12 + dist * 0.062;
-    if (dist > 3.35 || d < -0.04 || off > radius || !sight(p, f)) continue;
+    if (dist > 3.35 || d < -0.04 || off > radius || !sight(p, f, map.boxes)) continue;
     const m = off / Math.max(0.35, d) + 0.044 * dist;
     if (m < metric) {
       metric = m;

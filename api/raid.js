@@ -1,12 +1,23 @@
 import { createServer } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { WebSocketServer } from 'ws';
+import {
+  winningVote,
+  version,
+  firstRun,
+  nextRun,
+  lastNight,
+  kit,
+  canBuy,
+  checkout,
+} from '../run.js';
+import { hatId } from '../hats.js';
 import { Raid } from '../raid.js';
 import { neutral, clamp, range } from '../hall.js';
 
 const server = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify({ game: 'Snack Stack', raid: 1 }));
+  res.end(JSON.stringify({ game: 'Snack Stack', raid: version }));
 });
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false });
 server.on('upgrade', (req, socket, head) => {
@@ -25,27 +36,40 @@ server.on('upgrade', (req, socket, head) => {
 const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789',
   rooms = new Map();
 const roll = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
-const send = (ws, data) => {
-  if (ws.readyState === 1 && ws.bufferedAmount < 196608) ws.send(data);
+const send = (ws, data, essential = false) => {
+  if (ws.readyState === 1 && (essential || ws.bufferedAmount < 196608)) ws.send(data);
 };
 function cast(room, obj) {
   const data = JSON.stringify(obj, (k, v) =>
     typeof v === 'number' ? Math.round(v * 1000) / 1000 : v,
   );
-  for (const peer of room.all.values()) send(peer, data);
+  for (const peer of room.all.values())
+    send(peer, data, obj.type !== 'frame' || !!obj.state.result);
 }
 function roster(room) {
   cast(room, {
     type: 'lobby',
     code: room.code,
     host: room.host,
-    players: [...room.all.values()].map((p) => ({ name: p.name, id: p.id, voice: p.voice })),
+    night: room.night,
+    votes: room.votes,
+    players: [...room.all.values()].map((p) => ({
+      name: p.name,
+      id: p.id,
+      voice: p.voice,
+      hat: p.hat,
+    })),
   });
 }
 function start(room) {
   if (room.sim && !room.sim.result) return;
-  const sim = (room.sim = new Raid(room.all.size));
-  for (let [id, p] of room.all) sim.join(id, p.name);
+  const prior = room.last;
+  const vote = winningVote(room.votes, room.host);
+  const run = prior ? nextRun(prior, vote) : firstRun(room.night);
+  room.votes = {};
+  room.last = null;
+  const sim = (room.sim = new Raid(room.all.size, run));
+  for (let [id, p] of room.all) sim.join(id, p.name, p.hat);
   cast(room, { type: 'start', state: sim.snapshot() });
   let last = performance.now();
   room.timer = setInterval(() => {
@@ -54,8 +78,12 @@ function start(room) {
     if (steps < 1) return;
     last = Math.max(last + (steps * 1000) / 60, now - 90);
     for (let j = 0; j < steps; j++) sim.step();
-    cast(room, { type: 'frame', state: sim.snapshot() });
-    if (sim.result) clearInterval(room.timer);
+    const state = sim.snapshot();
+    if (sim.result) {
+      clearInterval(room.timer);
+      room.last = state;
+    }
+    cast(room, { type: 'frame', state });
   }, 50);
 }
 function leave(ws) {
@@ -63,6 +91,7 @@ function leave(ws) {
   if (!r) return;
   ws.room = null;
   r.all.delete(ws.id);
+  delete r.votes[ws.id];
   r.sim?.leave(ws.id);
   if (!r.all.size) {
     rooms.delete(r.code);
@@ -115,13 +144,13 @@ sockets.on('connection', (ws) => {
     if (!msg || typeof msg !== 'object') return;
     if (!r) {
       if (!['create', 'join'].includes(msg.type)) return;
-      if (msg.version !== 1) return fail('Reload to get the latest version.');
+      if (msg.version !== version) return fail('Reload to get the latest version.');
       let room;
       if (msg.type === 'create') {
         if (rooms.size >= 48) return fail('Camp is full. Try again shortly.');
         let code = roll();
         while (rooms.has(code)) code = roll();
-        room = { code, all: new Map(), host: 0 };
+        room = { code, all: new Map(), host: 0, night: firstRun(msg.night).night, votes: {} };
         rooms.set(code, room);
       } else {
         room = rooms.get(msg.code);
@@ -139,9 +168,10 @@ sockets.on('connection', (ws) => {
               .replace(/[\u0000-\u001f\u007f]/g, '')
               .slice(0, 16)
           : '';
+      ws.hat = hatId(msg.hat);
       ws.name ||= 'Bandit ' + (id + 1);
       room.all.set(id, ws);
-      send(ws, JSON.stringify({ type: 'hello', id }));
+      send(ws, JSON.stringify({ type: 'hello', id, last: room.last || null }));
       roster(room);
       return;
     }
@@ -150,14 +180,35 @@ sockets.on('connection', (ws) => {
       roster(r);
       return;
     }
+    if (msg.type === 'hat' && !r.sim) {
+      ws.hat = hatId(msg.hat);
+      roster(r);
+      return;
+    }
+    if (msg.type === 'venue' && r.host === ws.id && !r.sim) {
+      r.night = firstRun(msg.night).night;
+      roster(r);
+      return;
+    }
+    if (msg.type === 'vote' && r.last?.result === 'win' && r.last.night < lastNight) {
+      const item = kit.find((k) => k.id === msg.key);
+      if (msg.key === '' || canBuy(checkout(r.last), item)) {
+        r.votes[ws.id] = msg.key;
+        roster(r);
+      }
+      return;
+    }
     if (msg.type === 'start' && r.host === ws.id) {
       start(r);
       return;
     }
-    if (!r.sim || r.sim.result) return;
+    if (!r.sim || r.sim.result || msg.night !== r.sim.night) return;
     const p = r.sim.players[ws.id];
     if (!p) return;
     if (msg.type === 'input') {
+      // Echo the last applied input in snapshots so a client can distinguish
+      // queued frames from the server's response to its current move.
+      if (Number.isSafeInteger(msg.seq)) p.ack = msg.seq;
       p.input = {
         ...neutral(),
         x: num(msg.x),

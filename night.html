@@ -12,6 +12,13 @@
     <div id="glass"></div>
     <div id="red"></div>
     <main id="home">
+      <button id="hat" title="Change hat" aria-label="Change hat">
+        <svg viewBox="0 0 28 24" aria-hidden="true">
+          <path
+            d="M4 15a10 10 0 0 1 20 0ZM3 16h22c3 0 3 4 0 4H3c-3 0-3-4 0-4Zm8-12a3 3 0 0 1 6 0z"
+          /></svg
+        ><span></span>
+      </button>
       <section class="intro">
         <div class="mast">
           <span class="stars">✦</span><span class="tiny">✦</span>
@@ -33,6 +40,10 @@
               <path d="M0 20q1-8 10-8t10 8q0 2-2 2H2q-2 0-2-2M19 13q9-1 9 7l-1 1h-5q0-5-3-8" /></svg
             >Play online
           </button>
+          <div class="venue" id="stage">
+            <button aria-label="Previous venue" data-shift="-1">‹</button><span></span
+            ><button aria-label="Next venue" data-shift="1">›</button>
+          </div>
           <div class="inline">
             <button id="help" class="plain">How to play</button
             ><a href="classic.html"
@@ -53,9 +64,28 @@
         <div><span id="sum">$0</span><span id="quota"> / $120</span></div>
         <div id="track"><i></i></div>
         <div id="hearts">♥ ♥ ♥</div>
+        <div id="bounty"></div>
       </div>
       <div id="clock">3:30</div>
+      <div id="order"></div>
+      <div id="scent"></div>
+      <button id="extract" hidden></button>
+      <button id="sniff" aria-label="Sniff out food">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        >
+          <path
+            fill="none"
+            d="M2 9h11a3 3 0 1 0-3-3M2 13h17a3 3 0 1 0-3-3M5 17h7a2 2 0 1 1-2 2"
+          /></svg
+        ><span id="sniffText"></span>
+      </button>
       <div id="threat"></div>
+      <div id="rescue"></div>
       <div id="message" aria-live="polite"></div>
       <div id="target"></div>
       <div id="label"></div>
@@ -91,23 +121,39 @@
     <div id="overlay" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
         <h2 id="heading"></h2>
+        <div id="route" hidden></div>
+        <div class="venue" id="location" hidden>
+          <button aria-label="Previous venue" data-shift="-1">‹</button><span></span
+          ><button aria-label="Next venue" data-shift="1">›</button>
+        </div>
+        <div id="receipt" hidden></div>
+        <div id="outfitter" hidden></div>
         <div id="brief" hidden>
           <p>
-            Get the food back to the green stash before time runs out. Move carefully: hard knocks
-            cost you money.
+            Fill the green stash, then ring its bell to escape. Once you hit quota, you have up to
+            55 seconds to grab extras and get out.
           </p>
           <div class="keys">
             <b>Move / look</b><span>WASD / mouse</span><b>Grab or drop</b><span>Click or E</span
             ><b>Throw / reach</b><span>Right click / scroll</span><b>Sprint / crouch</b
-            ><span>Shift / C</span><b>Light / talk</b><span>F / hold V</span>
+            ><span>Shift / C</span><b>Light / talk</b><span>F / hold V</span><b>Sniff / get away</b
+            ><span>G / R at stash</span>
           </div>
+          <p>
+            Controller: sticks to move and look, RT grab, LT throw, LB sprint, B duck, X lamp, Y
+            sniff, A escape and RB talk.
+          </p>
           <p class="phone">
             Left stick to move, drag on the right to look. Tap Grab again to drop. Hold Talk for
-            voice when enabled.
+            voice when enabled. Tap Sniff to find food and Ring bell at the stash to escape.
           </p>
           <p>
             Slip under tables to hide. Throw cans to distract the cook, or hit him to stun him. Two
             raccoons can lift the turkey together.
+          </p>
+          <p>
+            Sniff to find the gold special order. Dodge the scrubber’s red lane or feed it a tin.
+            Crouch beside downed friends to revive them. Spend extra cash on gear between nights.
           </p>
           <a href="classic.html"
             >Classic game · Solo or shared keyboard
@@ -140,6 +186,7 @@
           <div id="invite"></div>
           <button id="copy" class="teal">Copy invite</button>
           <div id="roster"></div>
+          <button id="roomHat" class="plain"></button>
           <button id="mic" class="muted">Enable proximity chat</button>
         </div>
         <p id="details"></p>

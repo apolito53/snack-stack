@@ -4,6 +4,7 @@ import { once, on } from 'node:events';
 import WebSocket from 'ws';
 import server from './api/raid.js';
 import { Raid } from './raid.js';
+import { firstRun, nextRun, checkout, version, winningVote } from './run.js';
 import { cargo } from './hall.js';
 
 function play(count = 1) {
@@ -77,6 +78,13 @@ test('winning and timing out both stop the simulation', () => {
   const raid = play();
   for (const item of raid.items.slice(0, 3)) item.body.position.set(0, 1, 9.15);
   advance(raid, 1);
+  assert.equal(raid.result, '');
+  assert.ok(raid.remaining <= 55);
+  raid.players[0].z = 2;
+  raid.action(0, 'extract');
+  assert.equal(raid.result, '');
+  raid.players[0].z = 9;
+  raid.action(0, 'extract');
   assert.equal(raid.result, 'win');
   const score = raid.score;
   advance(raid, 30);
@@ -117,18 +125,26 @@ test(
       }
     };
     const one = await peer();
-    send(one, 'create', { version: 1 });
+    send(one, 'create', { version, hat: 'pirate' });
     const { code } = await until(one, 'lobby');
     const two = await peer();
-    send(two, 'join', { code, version: 1 });
+    send(two, 'join', { code, version });
     assert.equal((await until(two, 'lobby')).players.length, 2);
+    send(two, 'venue', { night: 3 });
+    send(two, 'hat', { hat: 'crown' });
+    const roster = await until(one, 'lobby', (m) => m.players[1]?.hat === 'crown');
+    assert.equal(roster.night, 1);
     send(one, 'voice', { enabled: true });
     send(two, 'voice', { enabled: true });
     await until(two, 'lobby', (m) => m.players.every((p) => p.voice));
     send(one, 'start');
     const { state } = await until(two, 'start');
     assert.equal(state.goal, 160);
-    send(one, 'action', { key: 'grab' });
+    assert.deepEqual(
+      state.players.map((p) => p.hat),
+      ['pirate', 'crown'],
+    );
+    send(one, 'action', { key: 'grab', night: 1 });
     const { state: frame } = await until(two, 'frame', (m) => m.state.players[0].hand >= 0);
     assert.deepEqual(frame.items[frame.players[0].hand].grips, [0]);
     one.send(Buffer.alloc(640, 32));
@@ -146,3 +162,105 @@ test(
     assert.deepEqual(next.state.items[frame.players[0].hand].grips, []);
   },
 );
+test('a special order, getaway and shopping trip carry the correct loot into the next night', () => {
+  let run = firstRun();
+  for (let night = 1; night <= 3; night++) {
+    const raid = new Raid(2, run, () => 0.1);
+    raid.join(0, 'Mint');
+    raid.join(1, 'Red');
+    raid.action(0, 'scan');
+    advance(raid, 4);
+    assert.ok(raid.players[0].scan > 0);
+    assert.equal(raid.players[1].cooldown, 0);
+    raid.action(0, 'grab');
+    assert.equal(raid.map.cargo[raid.players[0].hand].kind, 'donut');
+    raid.players[0].input.z = -1;
+    advance(raid, 100);
+    assert.equal(raid.score, 25);
+    raid.players[0].input.z = 0;
+    const order = raid.items[raid.bounty.id];
+    order.body.position.set(0, 1, 9.15);
+    advance(raid, 1);
+    assert.equal(raid.score, 25 + order.value + 40);
+    assert.equal(raid.bounty.claimed, true);
+    for (const f of raid.items.filter((f) => f.value && !f.sold)) {
+      if (raid.score >= raid.goal + 52) break;
+      f.body.position.set(0, 1, 9.15);
+      advance(raid, 1);
+    }
+    raid.action(0, 'extract');
+    assert.equal(raid.getaway, 5);
+    advance(raid, 150);
+    assert.equal(raid.result, '');
+    advance(raid, 155);
+    assert.equal(raid.result, 'win');
+    const s = raid.snapshot();
+    assert.equal(checkout(s).haul, run.haul + raid.score);
+    if (night === 1) {
+      run = nextRun(s, 'grip');
+      assert.deepEqual(run.gear, ['grip']);
+      assert.equal(run.wallet, 40 + raid.score - raid.goal - 90);
+    } else if (night === 2) {
+      run = nextRun(s, 'dash');
+      assert.deepEqual(run.gear, ['grip', 'dash']);
+    } else {
+      assert.equal(raid.players[0].boost, 1.2);
+      assert.deepEqual(nextRun(s), firstRun());
+    }
+  }
+});
+test('crew consensus, tie breaks, overspending and replaying an unsuccessful night', () => {
+  assert.equal(winningVote({ 0: 'grip', 1: 'dash', 2: 'dash' }, 0), 'dash');
+  assert.equal(winningVote({ 0: '', 1: 'dash' }, 0), '');
+  assert.equal(winningVote({ 0: 'dash', 1: 'hush' }, 1), 'hush');
+  const run = firstRun();
+  const s = {
+    run,
+    night: 1,
+    score: 120,
+    goal: 120,
+    bounty: { claimed: false },
+    elapsed: 9,
+    result: 'win',
+  };
+  const next = nextRun(s, 'grip');
+  assert.equal(next.wallet, 40);
+  assert.deepEqual(next.gear, []);
+  assert.deepEqual(nextRun({ ...s, run: next, result: 'caught' }, 'dash'), next);
+  const timeout = play();
+  timeout.score = timeout.goal;
+  timeout.remaining = 0.1;
+  advance(timeout, 9);
+  assert.equal(timeout.result, 'time');
+});
+
+test('a teammate can crouch to revive a downed thief, or wait for the safe return', () => {
+  const raid = play(2);
+  const [a, b] = raid.players;
+  function down() {
+    Object.assign(a, { x: 0, z: 2, inv: 0, hp: 1 });
+    Object.assign(raid.chef, { x: 0, z: 1.25, yaw: 0, stun: 0, aggro: 2, notice: 1 });
+    raid.elapsed = 10;
+    raid.step();
+    assert.ok(a.down > 0);
+    raid.action(0, 'scan');
+    assert.equal(a.scan, 0);
+  }
+  down();
+  Object.assign(b, { x: 0.65, z: 2 });
+  advance(raid, 20);
+  assert.equal(a.revive, 0);
+  b.input.crouch = true;
+  advance(raid, 80);
+  assert.equal(a.down, 0);
+  assert.equal(raid.stats.rescues, 1);
+  assert.equal(a.hp, 3);
+  assert.ok(a.z < 3);
+  down();
+  a.down = 0.02;
+  b.input.crouch = false;
+  advance(raid, 5);
+  assert.equal(a.down, 0);
+  assert.equal(a.hp, 3);
+  assert.ok(a.z > 7);
+});

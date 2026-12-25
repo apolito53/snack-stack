@@ -1,6 +1,11 @@
+import { hats, hatId } from './hats.js';
+import { controller } from './gamepad.js';
+import { nose } from './scent.js';
 import { makeHall } from './lodge.js';
 import { Raid } from './raid.js';
-import { cargo, depot, clamp, range, covered, select, neutral, walk, palette } from './hall.js';
+import { locationLabel, gearNames, storeMenu, receipt, route } from './outfit.js';
+import { firstRun, nextRun, version, lastNight, cashRadius } from './run.js';
+import { level, depot, clamp, range, covered, select, neutral, walk, palette } from './hall.js';
 import { sfx, cues, roomSound, wake, toggle } from './audio.js';
 import { Voice } from './voice.js';
 const $ = (id) => document.getElementById(id),
@@ -12,7 +17,71 @@ const touch = matchMedia('(pointer:coarse)').matches,
   keys = new Set(),
   voice = new Voice(roomSound);
 const canvas = $('hall'),
-  view = makeHall(canvas);
+  view = makeHall(canvas),
+  scents = nose($('scent'));
+let chosen = 1,
+  map = level(1),
+  votes = {},
+  cargo = map.cargo;
+let hat = 'none';
+try {
+  hat = hatId(localStorage.getItem('ss-hat'));
+} catch {}
+const hatName = (id) => hats.find((h) => h.id === hatId(id)).name;
+function showHat() {
+  $('hat').lastElementChild.textContent = hat === 'none' ? 'Hats' : hatName(hat);
+  txt('roomHat', 'Change hat · ' + hatName(hat));
+}
+$('hat').onclick = $('roomHat').onclick = () => {
+  hat = hats[(hats.findIndex((h) => h.id === hat) + 1) % hats.length].id;
+  try {
+    localStorage.setItem('ss-hat', hat);
+  } catch {}
+  sfx('select', 1.26);
+  showHat();
+  if (screen === 'room') send({ type: 'hat', hat });
+};
+showHat();
+let usingPad = false,
+  stick = { x: 0, z: 0 },
+  focusedTarget = false;
+const checkPad = controller({
+  press: act,
+  look,
+  zoom: (delta) => (reach = clamp(reach + delta, 0.89, 2.95)),
+  talk: (on) => voice.setTalking(on),
+  activate: () => (usingPad = true),
+  menu: (button) => {
+    if (button === 'pause') {
+      pause();
+      return;
+    }
+    if (button === 'back') {
+      if (screen === 'pause' || screen === 'ready') enter();
+      else if (screen !== 'title') title();
+      return;
+    }
+    const nodes = Array.from(
+      document.querySelectorAll(
+        (screen === 'title' ? '#home' : '#panel') + ' :is(button:not(:disabled),a,input)',
+      ),
+    ).filter((n) => n.getClientRects().length);
+    const i = nodes.indexOf(document.activeElement);
+    if (button === 'ok') {
+      const current =
+        i >= 0
+          ? nodes[i]
+          : screen === 'title'
+            ? $('solo')
+            : nodes.includes($('primary'))
+              ? $('primary')
+              : nodes[0];
+      current?.click();
+    } else if (nodes.length)
+      nodes[(i < 0 ? 0 : i + (button === 'prev' ? -1 : 1) + nodes.length) % nodes.length].focus();
+  },
+});
+addEventListener('pointerdown', () => (usingPad = false));
 let screen = 'title',
   world,
   state,
@@ -64,10 +133,14 @@ function clearInput() {
 }
 function change(next) {
   screen = next;
+  $('panel').classList.toggle('wide', next === 'result');
+  if (!playing()) $('red').style.opacity = 0;
+  for (const key of ['location', 'receipt', 'outfitter', 'route']) show(key, false);
   clearInput();
   show('back');
   $('primary').disabled = false;
   show('home', next === 'title');
+  show('roomHat', next === 'room');
   show('raid', playing());
   show('buttons', playing() || next === 'title');
   show('pause', playing());
@@ -97,12 +170,13 @@ function title() {
   me = 0;
 }
 function lock() {
-  if (!touch && document.pointerLockElement !== canvas)
+  if (!touch && !usingPad && document.pointerLockElement !== canvas)
     try {
       canvas.requestPointerLock?.()?.catch(() => {});
     } catch {}
 }
 function enter() {
+  document.activeElement?.blur();
   change('play');
   wake();
   lock();
@@ -110,6 +184,11 @@ function enter() {
 }
 function begin(s, id) {
   state = s;
+  map = level(s.night);
+  cargo = map.cargo;
+  votes = {};
+  if (lobby) lobby.votes = {};
+  show('extract', false);
   me = id;
   local = { ...state.players[id] };
   input = { ...neutral(), pitch: local.pitch };
@@ -124,41 +203,96 @@ function begin(s, id) {
   txt('talking', '');
   txt('target', '');
   greet = clock + 5;
-  tell('Bring $' + s.goal + ' of food to the green stash!', 3.5);
+  txt('order', 'NIGHT 0' + s.night + '   /   ' + map.name);
+  tell('Stash $' + s.goal + ' and ring the bell!', 3.2);
   view.draw(s, id, local, clock, 0.016, -1, true);
 }
-function solo() {
+function solo(run = firstRun(chosen)) {
   disconnect();
-  world = new Raid();
-  world.join(0, 'Mint');
+  world = new Raid(1, run);
+  world.join(0, 'Mint', hat);
   wake();
   enter();
   begin(world.snapshot(), 0);
   sfx('select');
 }
-function finish() {
+function resultActions() {
+  const network = inRoom(),
+    host = network ? lobby.host : me,
+    active = host === me;
+  const win = state.result === 'win',
+    shop = win && state.night < lastNight;
+  show('outfitter', shop);
+  let buttonText = win ? 'Start new run' : 'Retry ' + map.name;
+  if (shop) {
+    const offer = storeMenu(state, {
+      me,
+      host,
+      votes: network ? lobby.votes : votes,
+      players: network ? lobby.players : [local],
+      choose: (key) => {
+        sfx('select', 0.9);
+        if (network) send({ type: 'vote', key });
+        else {
+          votes[me] = key;
+          resultActions();
+        }
+      },
+    });
+    buttonText = 'Next: ' + offer.name + '  ·  $' + offer.goal;
+    txt(
+      'details',
+      (network ? 'Crew pick: ' : 'Selected: ') +
+        offer.selection +
+        (active ? '' : ' · Waiting for host'),
+    );
+  } else if (!active) txt('warning', 'Waiting for the host.');
+  else txt('warning', '');
+  confirm(active ? buttonText : '', () => {
+    if (network) send({ type: 'start' });
+    else solo(nextRun(state, votes[me]));
+  });
+  txt('back', network ? 'Leave room' : 'Main menu');
+}
+function finish(silent = false) {
   change('result');
-  let win = state.result === 'win';
+  votes = {};
+  const win = state.result === 'win';
   txt(
     'heading',
-    win ? 'Dinner secured!' : state.result === 'caught' ? 'Caught red-pawed!' : 'Kitchen closed!',
+    win
+      ? state.night === lastNight
+        ? 'Getaway complete!'
+        : 'Midnight market'
+      : state.result === 'caught'
+        ? 'Caught red-pawed!'
+        : 'Kitchen closed!',
   );
-  txt(
-    'details',
-    '$' +
-      state.score +
-      ' of $' +
-      state.goal +
-      ' stashed · ' +
-      state.delivered +
-      ' snacks · $' +
-      state.dings +
-      ' bruised off.' +
-      (win ? ' Time: ' + format(state.elapsed) : ''),
-  );
-  if (!win) sfx('flop');
-  if (inRoom()) roomActions();
-  else confirm('Raid again', solo);
+  route(state);
+  receipt(state);
+  show('route');
+  show('receipt');
+  if (!win && !silent) sfx('flop');
+  if (!win)
+    txt(
+      'details',
+      state.score >= state.goal
+        ? 'Ring the bell inside the stash before closing.'
+        : 'Sniff for the special order to earn an extra $40.',
+    );
+  else if (state.night === lastNight)
+    txt(
+      'details',
+      state.stats.bonks +
+        ' stuns · ' +
+        state.stats.rescues +
+        ' rescues · ' +
+        state.stats.catches +
+        ' catches · $' +
+        state.dings +
+        ' in damages tonight',
+    );
+  resultActions();
 }
 function pause() {
   if (!playing()) return;
@@ -170,6 +304,16 @@ function pause() {
       ? 'Carry food to the green ring. Hide under tables when the cook gets close.'
       : 'Your crew is still raiding. Hold V or Talk for voice.',
   );
+  const gear = gearNames(state.run);
+  txt(
+    'details',
+    (state.score >= state.goal
+      ? 'Ring the bell at the green stash before closing!'
+      : $('details').textContent) +
+      ' ' +
+      (gear ? 'Gear: ' + gear + '. ' : '') +
+      (touch ? 'Tap Sniff to find the special order.' : 'G: sniff · R: ring bell at the stash.'),
+  );
   confirm('Resume', enter);
   txt('back', world ? 'End raid' : 'Leave room');
   if (!world) {
@@ -178,7 +322,22 @@ function pause() {
     sendInput();
   }
 }
-$('solo').onclick = solo;
+locationLabel('stage', chosen);
+for (const b of document.querySelectorAll('[data-shift]')) {
+  b.onclick = () => {
+    const n =
+      (((screen === 'room' ? lobby.night : chosen) - 1 + Number(b.dataset.shift) + lastNight) %
+        lastNight) +
+      1;
+    if (screen === 'room') send({ type: 'venue', night: n });
+    else {
+      chosen = n;
+      locationLabel('stage', n);
+    }
+    sfx('select', 0.8 + n * 0.07);
+  };
+}
+$('solo').onclick = () => solo();
 $('online').onclick = () => joinScreen('');
 $('back').onclick = title;
 $('pause').onclick = pause;
@@ -219,14 +378,12 @@ function roomActions() {
         : 'Waiting for the host to start.',
     );
   }
-  if (screen === 'room' || screen === 'result') {
-    confirm(host ? (screen === 'result' ? 'Raid again' : 'Start raid') : '', () => {
-      send({ type: 'start' });
-    });
-    if (host) {
-      $('primary').disabled = lobby.players.length < 2 && screen === 'room';
-      txt('warning', '');
-    } else if (screen === 'result') txt('warning', 'Waiting for the host to restart.');
+  if (screen === 'result') resultActions();
+  if (screen === 'room') {
+    show('location');
+    locationLabel('location', lobby.night, host);
+    confirm(host ? 'Start raid' : '', () => send({ type: 'start' }));
+    $('primary').disabled = lobby.players.length < 2;
     txt('back', 'Leave room');
   }
 }
@@ -243,6 +400,7 @@ function paintRoom() {
       p.name +
         (p.id === playerId ? ' (you)' : '') +
         (p.id === lobby.host ? ' · host' : '') +
+        (p.hat !== 'none' ? ' · ' + hatName(p.hat) : '') +
         (p.voice ? ' · mic' : ''),
     );
     $('roster').append(line);
@@ -304,7 +462,8 @@ function connect(code) {
     joinTimer = setTimeout(() => failure('No reply from camp. Try again.'), 10500);
     const stale = () => session !== old || conn !== ws;
     conn.onopen = () => {
-      if (!stale()) send({ type: code ? 'join' : 'create', name, code, version: 1 });
+      if (!stale())
+        send({ type: code ? 'join' : 'create', name, code, version, night: chosen, hat });
     };
     conn.onclose = () => {
       if (!stale()) failure('Room closed. Create a new room to play again.');
@@ -329,12 +488,21 @@ function connect(code) {
       }
       if (m.type === 'hello') {
         playerId = m.id;
+        if (m.last) {
+          state = m.last;
+          me = playerId;
+          map = level(state.night);
+          cargo = map.cargo;
+        }
         return;
       }
       if (m.type === 'lobby') {
         clearTimeout(joinTimer);
         lobby = m;
-        if (screen === 'join') change('room');
+        if (screen === 'join') {
+          if (state?.result) finish(true);
+          else change('room');
+        }
         paintRoom();
         roomActions();
         return;
@@ -342,10 +510,10 @@ function connect(code) {
       if (m.type === 'start') {
         world = null;
         begin(m.state, playerId);
-        if (!touch) {
+        if (!touch && !usingPad) {
           change('ready');
           txt('heading', 'Go time');
-          txt('details', 'Your crew is in the mess hall. Click below for mouse look.');
+          txt('details', 'Your crew is at ' + map.name + '. Click below for mouse look.');
           confirm('Take control', enter);
           txt('back', 'Leave room');
         } else enter();
@@ -356,14 +524,26 @@ function connect(code) {
         state = m.state;
         const p = state.players[me];
         if (p) {
-          if (range(p, local) > 1.24 || p.stun || local.stun) {
+          if (range(p, local) > 1.24 || p.shove || p.down || local.down || p.stun || local.stun) {
             local.x = p.x;
             local.z = p.z;
           } else {
             local.x += (p.x - local.x) * 0.27;
             local.z += (p.z - local.z) * 0.27;
           }
-          for (const k of ['hand', 'hp', 'load', 'inv', 'stun']) local[k] = p[k];
+          for (const k of [
+            'hand',
+            'hp',
+            'load',
+            'inv',
+            'stun',
+            'shove',
+            'scan',
+            'cooldown',
+            'down',
+            'revive',
+          ])
+            local[k] = p[k];
         }
         soundEvents();
         if (state.result && screen !== 'result') finish();
@@ -388,12 +568,15 @@ function read() {
   input.x =
     Number(keys.has('KeyD') || keys.has('ArrowRight')) -
     Number(keys.has('KeyA') || keys.has('ArrowLeft')) +
-    joystick.x;
+    joystick.x +
+    stick.x;
   input.z =
     Number(keys.has('KeyW') || keys.has('ArrowUp')) -
     Number(keys.has('KeyS') || keys.has('ArrowDown')) +
-    joystick.z;
+    joystick.z +
+    stick.z;
   input.run =
+    stick.sprint ||
     keys.has('ShiftLeft') ||
     keys.has('ShiftRight') ||
     (touch && Math.hypot(input.x, input.z) > 0.91);
@@ -406,10 +589,17 @@ function read() {
 }
 function sendInput() {
   read();
-  send({ type: 'input', ...input, reach });
+  send({ type: 'input', night: state.night, ...input, reach });
 }
 function act(action) {
-  if (!playing() || local.stun) return;
+  if (!playing() || local.stun || local.down) return;
+  if (action === 'extract' && (state.score < state.goal || range(local, depot) > cashRadius)) {
+    tell(
+      state.score < state.goal ? 'Meet your quota first.' : 'Ring the bell inside the green stash.',
+    );
+    return;
+  }
+  if (action === 'scan' && local.cooldown) return;
   if (action === 'duck') {
     $('low').classList.toggle('on', (duck = !duck));
     return;
@@ -420,7 +610,7 @@ function act(action) {
     return;
   }
   if (action === 'grab' && local.hand < 0) {
-    const target = select({ ...local, yaw: input.yaw, pitch: input.pitch }, state.items);
+    const target = select({ ...local, yaw: input.yaw, pitch: input.pitch }, state.items, map);
     if (target === -1) {
       tell('Aim at nearby food', 0.84);
       return;
@@ -434,7 +624,7 @@ function act(action) {
     world.action(me, action);
   } else {
     sendInput();
-    send({ type: 'action', key: action });
+    send({ type: 'action', night: state.night, key: action });
   }
 }
 function look(x, y, scale = 0.00245) {
@@ -443,6 +633,7 @@ function look(x, y, scale = 0.00245) {
   if (Math.abs(input.yaw) > Math.PI * 2) input.yaw %= Math.PI * 2;
 }
 addEventListener('keydown', (e) => {
+  usingPad = false;
   if (e.code === 'Escape') {
     if (playing()) pause();
     else if (screen === 'pause') enter();
@@ -457,6 +648,8 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     act('grab');
   }
+  if (e.code === 'KeyR') act('extract');
+  if (e.code === 'KeyG') act('scan');
   if (e.code === 'KeyQ') act('throw');
   if (e.code === 'KeyC') act('duck');
   if (e.code === 'KeyF') act('lamp');
@@ -513,7 +706,14 @@ canvas.onpointerup = (e) => {
 canvas.onlostpointercapture = () => {
   swipe = null;
 };
-for (const [id, k] of Object.entries({ use: 'grab', fling: 'throw', low: 'duck', lamp: 'lamp' }))
+for (const [id, k] of Object.entries({
+  use: 'grab',
+  sniff: 'scan',
+  extract: 'extract',
+  fling: 'throw',
+  low: 'duck',
+  lamp: 'lamp',
+}))
   $(id).onclick = () => act(k);
 $('chat').onpointerdown = (e) => {
   $('chat').setPointerCapture(e.pointerId);
@@ -551,10 +751,59 @@ function format(t) {
   return Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0');
 }
 function soundEvents() {
+  view.events?.(state.events);
   for (const e of state.events) {
     const personal = e.id === me,
       near = range(e, local) < 9;
     switch (e.type) {
+      case 'down':
+        sfx('flop', 0.58);
+        tell(personal ? 'Down! Wait for help.' : 'Bandit down! Crouch beside them.', 2.2);
+        break;
+      case 'rescue':
+        sfx('fan', 1.3);
+        tell(
+          personal
+            ? 'Back on your paws!'
+            : e.n === me
+              ? 'You rescued a bandit!'
+              : 'Bandit rescued!',
+        );
+        break;
+      case 'return':
+        if (personal) tell('Back at the stash!');
+        break;
+      case 'sniff':
+        if (personal) sfx('sniff');
+        break;
+      case 'open':
+        tell('Quota met! Ring the bell at the stash.', 2.5);
+        sfx('bell');
+        break;
+      case 'bell':
+        tell('Getaway! Last chance to stash food.', 2);
+        sfx('bell');
+        break;
+      case 'bounty':
+        tell('Special order! +$' + e.n, 2.1);
+        sfx('fan', 1.42);
+        break;
+      case 'whirr':
+        sfx('whirr');
+        tell('Crumbuster is on patrol.', 1.38);
+        break;
+      case 'rev':
+        if (near || personal) sfx('rev');
+        if (personal) tell('Dodge the red lane!', 1.07);
+        break;
+      case 'spinout':
+        if (near) sfx('spinout');
+        if (personal) tell('You got buffed. Literally.', 1.34);
+        break;
+      case 'jam':
+        sfx('jam');
+        tell('Scrubber jammed!', 1.61);
+        break;
       case 'cash':
         tell('Stashed +$' + e.n, 1.38);
         sfx('fan');
@@ -605,11 +854,53 @@ function hud(s, p, target) {
     item = target >= 0 ? s.items[target] : f,
     kind = item && cargo[item.id];
   const chase = a.mode === 'chase',
-    under = covered(p);
+    under = covered(p, map);
+  const met = s.score >= s.goal,
+    here = range(p, depot) <= cashRadius,
+    leaving = s.getaway !== null;
+  const bounty = s.bounty,
+    bonus = cargo[bounty.id];
+  txt('bounty', bounty.claimed ? '★ Order filled' : '★ ' + bonus.name + ' +$' + bounty.bonus);
+  $('bounty').classList.toggle('filled', bounty.claimed);
+  const key = usingPad ? 'Y' : touch ? '' : 'G';
+  $('sniff').classList.toggle('cooling', p.cooldown > 0);
+  txt(
+    'sniffText',
+    p.cooldown > 0
+      ? p.scan > 0
+        ? 'Sniffing'
+        : Math.ceil(p.cooldown) + 's'
+      : (key ? key + '  ·  ' : '') + 'Sniff',
+  );
+  $('sniff').disabled = p.cooldown > 0;
+  scents(s, p, view);
+  show('extract', met);
+  $('extract').disabled = !here || leaving || !!p.stun || !!p.down;
+  txt(
+    'extract',
+    leaving
+      ? 'Leaving in ' + Math.ceil(s.getaway) + '…'
+      : here
+        ? (usingPad ? 'A · ' : touch ? '' : 'R · ') + 'Ring bell & escape'
+        : 'Return to stash to escape',
+  );
+  $('clock').classList.toggle('closing', s.remaining <= 20 || met);
   txt('sum', '$' + s.score);
   txt('quota', ' / $' + s.goal);
   txt('clock', format(Math.ceil(s.remaining)));
   $('track').firstElementChild.style.width = Math.min(100, (s.score / s.goal) * 100) + '%';
+  const ally = s.players.find((t) => t?.down && t.id !== p.id && range(t, p) < 1.85);
+  const downed = p.down ? p : ally;
+  txt(
+    'rescue',
+    downed
+      ? downed.revive > 0
+        ? 'Helping up · ' + Math.round(downed.revive * 100) + '%'
+        : p.down
+          ? 'Back in ' + Math.ceil(p.down) + 's · Call for help!'
+          : 'Crouch to rescue ' + ally.name
+      : '',
+  );
   txt('hearts', '♥ '.repeat(p.hp) + '♡ '.repeat(3 - p.hp));
   const warning = p.stun
     ? 'BUSTED'
@@ -626,7 +917,14 @@ function hud(s, p, target) {
               : p.duck
                 ? 'SNEAKING'
                 : '';
-  txt('threat', warning);
+  txt(
+    'threat',
+    p.down
+      ? 'DOWN!'
+      : s.scrubber?.mode === 'warn' && s.scrubber.target === p.id
+        ? 'DODGE!'
+        : warning,
+  );
   $('threat').style.color = under || (p.duck && !chase) ? '#74fdd1' : '#ff9676';
   $('red').style.opacity = p.stun
     ? 0.93
@@ -634,8 +932,11 @@ function hud(s, p, target) {
       ? 0.48 + 0.14 * Math.sin(clock * 7)
       : a.notice * 0.45;
   const label = kind
-    ? kind.name +
-      (item.value ? ' · $' + item.value : '') +
+    ? (item.id === s.bounty.id ? '★ ' : '') +
+      kind.name +
+      (item.value
+        ? ' · $' + item.value + (item.id === s.bounty.id ? ' + $' + s.bounty.bonus : '')
+        : '') +
       (item.grips.length > 1
         ? ' · ' + item.grips.length + ' paws'
         : !f && item.grips.length
@@ -661,6 +962,15 @@ function hud(s, p, target) {
   );
   if (!touch && clock > greet && !f && target < 0 && document.pointerLockElement === canvas)
     txt('hint', '');
+  if (usingPad)
+    txt(
+      'hint',
+      f
+        ? 'RT Drop  ·  LT Throw  ·  D-pad Reach'
+        : target >= 0
+          ? 'RT  ·  Grab'
+          : 'LS Move  ·  RS Look  ·  LB Sprint  ·  B Duck  ·  X Lamp',
+    );
   if (voice.enabled)
     txt(
       'talking',
@@ -687,6 +997,24 @@ function hud(s, p, target) {
   for (const [id, el] of [...$('labels').children].entries()) {
     const r = s.players[id],
       pos = r && id !== me && view.screen(r.x, r.y + 0.38, r.z);
+    el.classList.toggle('injured', !!r?.down);
+    if (id !== me && r?.down) {
+      const left = Math.sin(Math.atan2(p.x - r.x, p.z - r.z) - p.yaw) > 0;
+      const edge = !pos || pos[0] < 54 || pos[0] > innerWidth - 54;
+      el.textContent =
+        (edge && left ? '‹ ' : '') +
+        '✚ ' +
+        r.name +
+        ' ' +
+        Math.ceil(range(p, r)) +
+        'm' +
+        (edge && !left ? ' ›' : '');
+      el.style.left = (edge ? (left ? 68 : innerWidth - 68) : pos[0]) + 'px';
+      el.style.top =
+        (edge ? innerHeight * 0.42 : clamp(pos[1], innerHeight * 0.28, innerHeight * 0.61)) + 'px';
+      el.style.color = '#a1eeff';
+      continue;
+    }
     if (!pos || pos[0] < 0 || pos[0] > innerWidth) {
       el.textContent = '';
       continue;
@@ -702,6 +1030,7 @@ function tick(now) {
   const dt = Math.min(0.105, Math.max(0, (now - last) * 0.001));
   last = now;
   clock += dt;
+  stick = checkPad(playing(), dt, focusedTarget);
   if (playing()) {
     read();
     if (world) {
@@ -717,7 +1046,13 @@ function tick(now) {
       local = state.players[me];
       soundEvents();
     } else {
-      if (!local.stun) walk(local, input, dt);
+      if (!local.stun && !local.down) walk(local, input, dt, map);
+      else if (local.down) {
+        local.speed = 0;
+        local.yaw = input.yaw;
+        local.pitch = input.pitch;
+        local.light = false;
+      }
       netTimer -= dt;
       if (netTimer <= 0) {
         sendInput();
@@ -733,10 +1068,11 @@ function tick(now) {
       finish();
       $('red').style.opacity = 0;
     } else {
-      const target = local.hand < 0 ? select(local, state.items) : -1;
-      view.draw(state, me, local, clock, dt, target, false);
+      const target = local.hand < 0 && !local.down ? select(local, state.items, map) : -1;
+      focusedTarget = target >= 0;
+      view.draw(state, me, local, clock, dt, target, false, voice);
       hud(state, local, target);
-      if (local.speed > 1 && !local.stun && clock > feet) {
+      if (local.speed > 1 && !local.down && !local.stun && clock > feet) {
         feet = clock + 0.49 / (0.6 + local.speed * 0.17);
         sfx('foot', local.duck ? 1.29 : 1);
       }
@@ -747,7 +1083,7 @@ function tick(now) {
     }
   } else if (['title', 'brief', 'room', 'join'].includes(screen)) {
     $('red').style.opacity = 0;
-    view.title(clock, dt);
+    view.title(clock, dt, hat, screen === 'room' ? lobby.night : chosen);
   }
   requestAnimationFrame(tick);
 }
