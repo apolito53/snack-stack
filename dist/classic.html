@@ -167,7 +167,7 @@
       }
       .corner {
         position: absolute;
-        right: clamp(15px, 2.2vw, 45px);
+        right: max(env(safe-area-inset-right), clamp(15px, 2.2vw, 45px));
         top: max(env(safe-area-inset-top), clamp(15px, 2.2vw, 45px));
         display: flex;
         gap: 12px;
@@ -402,6 +402,15 @@
         border: 3px solid var(--ink);
         margin-top: 16px;
       }
+      #fullOption {
+        margin: 16px auto 0;
+        padding: 0.44em 0.9em;
+        background: #141327aa;
+        border: 1px solid #83efc47a;
+        border-radius: 12px;
+        color: var(--mint);
+        font-size: 18px;
+      }
       .row {
         display: grid;
         grid-template-columns: 1.1fr 1fr 1fr;
@@ -479,10 +488,10 @@
         }
         #logo {
           position: absolute;
-          top: 4%;
+          top: calc(max(env(safe-area-inset-top), 15px) + 56px);
           left: 50%;
           transform: translateX(-50%) rotate(-6deg);
-          width: min(60vw, 38vh);
+          width: min(54vw, max(120px, 31vh - 66px));
           height: auto;
           margin: 0;
         }
@@ -614,8 +623,18 @@
           width: 36px;
         }
       }
-    #menu[hidden] ~ .corner #nightlink{display:none} @media(max-aspect-ratio:1/1){#nightlink{position:fixed;left:2.5vw;top:2vh;font-size:13px!important}}
-</style>
+      #menu[hidden] ~ .corner :is(#nightlink, #full) {
+        display: none;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #nightlink {
+          position: fixed;
+          left: 2.5vw;
+          top: max(env(safe-area-inset-top), 2vh);
+          font-size: 13px !important;
+        }
+      }
+    </style>
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" xmlns="http://www.w3.org/2000/svg">
@@ -725,10 +744,15 @@
         <button class="touch" id="upbtn">Stack</button><button class="touch" id="hand">Grab</button>
       </div>
     </div>
-    <div class="corner"><a href="index.html" style="align-self:center;text-decoration:none;font:clamp(14px,1.5vw,24px) Show;color:#83efc4;background:#141327df;border-radius:12px;padding:.56em .74em" id="nightlink">← Night Raid</a>
+    <div class="corner">
+      <a href="index.html" style="align-self:center;text-decoration:none;font:clamp(14px,1.5vw,24px) Show;color:#83efc4;background:#141327df;border-radius:12px;padding:.56em .74em" id="nightlink">← Night Raid</a>
       <button class="round" id="audio" aria-label="Mute sound">
-        <svg><use href="#sound" /></svg></button
-      ><button class="round" id="pauseBtn" aria-label="Pause game" hidden>
+        <svg><use href="#sound" /></svg>
+      </button>
+      <button class="round" id="full" aria-label="Full screen" aria-keyshortcuts="Alt+Enter" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
+      </button>
+      <button class="round" id="pauseBtn" aria-label="Pause game" hidden>
         <svg><use href="#pause" /></svg>
       </button>
     </div>
@@ -736,8 +760,9 @@
       <section class="panel" role="dialog" aria-modal="true">
         <h2 id="heading"></h2>
         <div id="info"></div>
-        <button class="lg" id="accept">Resume</button
-        ><button class="lg alt" id="second">Main menu</button>
+        <button class="lg" id="accept">Resume</button>
+        <button id="fullOption" hidden></button>
+        <button class="lg alt" id="second">Main menu</button>
       </section>
     </div>
     <script>

@@ -237,9 +237,13 @@ a {
   right: max(env(safe-area-inset-right), 2.05%);
   top: max(env(safe-area-inset-top), 3.45%);
   display: flex;
+  align-items: center;
   gap: 0.5em;
 }
-#buttons button {
+#home[hidden] ~ #buttons :is(#hat, #full) {
+  display: none;
+}
+#buttons button:where(:not(#hat)) {
   background: #15162bd6;
   font-size: clamp(19px, 2vw, 28px);
   border: 2px solid #fff5;
@@ -527,11 +531,11 @@ input {
   .intro {
     margin: 0;
     width: 100%;
-    padding: max(4.5vh, env(safe-area-inset-top)) 0 max(4vh, env(safe-area-inset-bottom));
+    padding: calc(max(2vh, env(safe-area-inset-top)) + 58px) 0 max(4vh, env(safe-area-inset-bottom));
     justify-content: space-between;
   }
   .mast {
-    font-size: min(19.9vw, 12.3vh);
+    font-size: min(18.5vw, 11vh);
   }
   .actions {
     gap: 1.5vh;
@@ -546,10 +550,13 @@ input {
   }
   #buttons {
     top: max(env(safe-area-inset-top), 2%);
-    right: 3%;
+    right: max(env(safe-area-inset-right), 3%);
     gap: 5px;
   }
-  #buttons button {
+  #home:not([hidden]) ~ #buttons {
+    left: max(env(safe-area-inset-left), 3%);
+  }
+  #buttons button:where(:not(#hat)) {
     font-size: 17px;
   }
   #clock,
@@ -664,7 +671,7 @@ input {
   }
   .haul,
   #clock,
-  #buttons button {
+  #buttons button:where(:not(#hat)) {
     font-size: 15px;
   }
   #threat {
@@ -1140,10 +1147,6 @@ input {
 }
 
 #hat {
-  position: absolute;
-  right: calc(max(env(safe-area-inset-right), 2.05%) + clamp(47px, 5vw, 72px));
-  top: max(env(safe-area-inset-top), 3.45%);
-  pointer-events: auto;
   background: #121226cf;
   border: 2px solid #fff5;
   box-shadow: 0 2px #0b0b1a88;
@@ -1159,7 +1162,8 @@ input {
   width: 1.22em;
   height: 1.22em;
 }
-#roomHat {
+#roomHat,
+#fullOption {
   color: var(--mint);
   border: 1px solid #6bffe173;
   background: #12112245;
@@ -1171,9 +1175,7 @@ input {
 }
 @media (max-aspect-ratio: 1/1) {
   #hat {
-    top: max(env(safe-area-inset-top), 2%);
-    left: 3%;
-    right: auto;
+    margin-right: auto;
     font-size: 16px;
     padding: 0.47em;
     min-height: 0;

@@ -1,3 +1,4 @@
+import { setupFullscreen } from './fullscreen.js';
 import {
   T,
   scene,
@@ -47,6 +48,7 @@ const id = (n) => document.getElementById(n),
   });
 renderer.outputColorSpace = T.SRGBColorSpace;
 renderer.setClearColor(0x4b3e60);
+const canFullscreen = setupFullscreen();
 let manual = new URLSearchParams(location.search).has('capture'),
   phase = 'title',
   playTime = 0,
@@ -541,6 +543,7 @@ function modal(mode) {
   id('second').textContent = other;
   id('second').onclick = back;
   show('second', !!other);
+  show('fullOption', canFullscreen && mode === 'pause');
   show('modal', true);
   id('accept').focus({ preventScroll: true });
 }

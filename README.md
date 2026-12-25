@@ -2,6 +2,8 @@
 
 [Play Night Raid](https://snack-stack-virid.vercel.app/) · [Play Classic](https://snack-stack-virid.vercel.app/classic.html)
 
+**Full screen:** In either game, use the four corners next to sound on the title screen, choose **Full screen** when paused, or press **Alt + Enter**. Use the same control to switch back. The option appears on browsers that support full screen.
+
 ## Night Raid
 
 Raid three spots in one run or use the arrows to start at any venue. Each night gives you 3:30 to fill the green stash and ring the getaway bell. Pick your hat on the title screen; teammates see it online.

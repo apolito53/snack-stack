@@ -1,5 +1,6 @@
 import { hats, hatId } from './hats.js';
 import { controller } from './gamepad.js';
+import { setupFullscreen } from './fullscreen.js';
 import { nose } from './scent.js';
 import { makeHall } from './lodge.js';
 import { Raid } from './raid.js';
@@ -42,6 +43,7 @@ $('hat').onclick = $('roomHat').onclick = () => {
   if (screen === 'room') send({ type: 'hat', hat });
 };
 showHat();
+const canFullscreen = setupFullscreen();
 let usingPad = false,
   stick = { x: 0, z: 0 },
   focusedTarget = false;
@@ -63,7 +65,8 @@ const checkPad = controller({
     }
     const nodes = Array.from(
       document.querySelectorAll(
-        (screen === 'title' ? '#home' : '#panel') + ' :is(button:not(:disabled),a,input)',
+        (screen === 'title' ? ':is(#home, #buttons)' : '#panel') +
+          ' :is(button:not(:disabled),a,input)',
       ),
     ).filter((n) => n.getClientRects().length);
     const i = nodes.indexOf(document.activeElement);
@@ -143,6 +146,7 @@ function change(next) {
   show('roomHat', next === 'room');
   show('raid', playing());
   show('buttons', playing() || next === 'title');
+  show('fullOption', canFullscreen && (next === 'pause' || next === 'room'));
   show('pause', playing());
   show('overlay', !playing() && next !== 'title');
   for (const id of ['brief', 'join', 'room']) show(id, id === next);

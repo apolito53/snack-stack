@@ -12,13 +12,6 @@
     <div id="glass"></div>
     <div id="red"></div>
     <main id="home">
-      <button id="hat" title="Change hat" aria-label="Change hat">
-        <svg viewBox="0 0 28 24" aria-hidden="true">
-          <path
-            d="M4 15a10 10 0 0 1 20 0ZM3 16h22c3 0 3 4 0 4H3c-3 0-3-4 0-4Zm8-12a3 3 0 0 1 6 0z"
-          /></svg
-        ><span></span>
-      </button>
       <section class="intro">
         <div class="mast">
           <span class="stars">✦</span><span class="tiny">✦</span>
@@ -101,6 +94,13 @@
       <div id="talking"></div>
     </div>
     <div id="buttons">
+      <button id="hat" title="Change hat" aria-label="Change hat">
+        <svg viewBox="0 0 28 24" aria-hidden="true">
+          <path
+            d="M4 15a10 10 0 0 1 20 0ZM3 16h22c3 0 3 4 0 4H3c-3 0-3-4 0-4Zm8-12a3 3 0 0 1 6 0z"
+          /></svg
+        ><span></span>
+      </button>
       <button aria-label="Mute sound" id="sound">
         <svg viewBox="0 0 28 28">
           <path d="M3 10h5l7-6v20l-7-6H3z" />
@@ -113,6 +113,9 @@
             stroke-linecap="round"
           />
         </svg>
+      </button>
+      <button id="full" aria-label="Full screen" aria-keyshortcuts="Alt+Enter" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path /></svg>
       </button>
       <button aria-label="Pause" id="pause" hidden>
         <svg viewBox="0 0 24 24"><path d="M5 3h5v18H5zm9 0h5v18h-5z" /></svg>
@@ -191,7 +194,9 @@
         </div>
         <p id="details"></p>
         <p id="warning" role="alert"></p>
-        <button id="primary"></button><button id="back" class="plain">Main menu</button>
+        <button id="primary"></button>
+        <button id="fullOption" class="plain" hidden></button>
+        <button id="back" class="plain">Main menu</button>
       </section>
     </div>
     <noscript>Turn on JavaScript to enter the mess hall.</noscript>
